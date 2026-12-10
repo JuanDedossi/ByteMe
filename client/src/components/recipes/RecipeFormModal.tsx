@@ -43,7 +43,8 @@ let rowCounter = 0;
  * Pure: returns a new array; never mutates the input.
  * Drops rows with non-positive quantity. Preserves first-seen insertion order.
  * Used by RecipeFormModal to silently merge duplicate ingredient rows on
- * the create branch — see openspec/changes/recipe-duplicate-ingredients/.
+ * submit (create and edit branches alike) — see
+ * openspec/changes/recipe-duplicate-ingredients-edit/.
  */
 function consolidateIngredientRows(
   rows: ReadonlyArray<{ ingredientId: string; quantity: number }>,
@@ -79,8 +80,8 @@ export function RecipeFormModal({
     { id: ++rowCounter, ingredientId: '', quantity: '' },
   ]);
   // Consolidated view of `rows`: one entry per unique ingredientId, with
-  // quantities summed. Used by the live cost preview and by the create-branch
-  // submit so that duplicate ingredient rows are silently merged.
+  // quantities summed. Used by the live cost preview and by submit (create and
+  // edit alike) so that duplicate ingredient rows are silently merged.
   const consolidatedRows = useMemo(
     () =>
       consolidateIngredientRows(
@@ -346,25 +347,13 @@ export function RecipeFormModal({
   const handleSubmit = async () => {
     setError('');
     if (!isValid) return;
-    if (initialData) {
-      const ingredientIds = validRows.map((r) => r.ingredientId);
-      const hasDuplicates =
-        new Set(ingredientIds).size !== ingredientIds.length;
-      if (hasDuplicates) {
-        setError('Hay ingredientes repetidos.');
-        return;
-      }
-    }
     setLoading(true);
     try {
       await onSubmit({
         name: name.trim(),
-        ingredients: initialData
-          ? validRows.map((r) => ({
-              ingredientId: r.ingredientId,
-              quantity: parseFloat(r.quantity),
-            }))
-          : consolidatedRows,
+        // Duplicate ingredient rows are allowed on both create and edit and
+        // silently consolidated into per-ingredient totals before persisting.
+        ingredients: consolidatedRows,
         subRecipes:
           validSubRecipeRows.length > 0
             ? validSubRecipeRows.map((r) => ({
