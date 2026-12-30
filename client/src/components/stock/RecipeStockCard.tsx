@@ -3,6 +3,7 @@ import { MdShoppingCart } from 'react-icons/md';
 import { StockEditor } from '../common/StockEditor';
 import { InlinePriceEdit } from '../common/InlinePriceEdit';
 import type { Recipe } from '../../types/recipe.types';
+import { displayPriceToApiPrice } from '../../utils/price-units';
 
 interface RecipeStockCardProps {
   recipe: Recipe;
@@ -33,7 +34,7 @@ export function RecipeStockCard({
     // For kg recipes the card shows pricePer100g; the API stores per-kg
     // as `customSellingPrice`. For unit recipes the displayed value is
     // already what the API expects.
-    const apiPrice = recipe.sellUnit === 'kg' ? displayPrice * 10 : displayPrice;
+    const apiPrice = displayPriceToApiPrice(displayPrice, recipe.sellUnit);
     setSavingPrice(true);
     try {
       await onPriceChange(recipe._id, apiPrice);

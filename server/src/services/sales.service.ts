@@ -5,6 +5,7 @@ import { getTrayModel, TrayDocument } from '../models/tray.model';
 import { findRecipeById } from './recipes.service';
 import { findTrayById } from './trays.service';
 import { roundCurrency } from '../utils/currency';
+import { lineSubtotalForQuantity } from '../utils/sale-line-math';
 
 export interface CreateSaleInput {
   items: { recipeId?: string; trayId?: string; quantity: number }[];
@@ -625,7 +626,14 @@ export async function updateLineQuantity(
     // correct either way.
     const unitPrice = currentItem.unitPrice;
     const costAtSale = currentItem.costAtSale ?? 0;
-    const newSubtotal = roundCurrency(unitPrice * newQty);
+    const newSubtotal = lineSubtotalForQuantity(
+      {
+        quantity: currentQty,
+        unitPrice,
+        subtotal: currentItem.subtotal,
+      },
+      newQty,
+    );
     const newSubtotalCost = roundCurrency(costAtSale * newQty);
 
     const newItems = currentSale.items.map((i) =>
