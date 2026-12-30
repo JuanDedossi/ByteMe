@@ -8,7 +8,8 @@
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "backfill-costs": "tsx src/migrations/backfill-sale-item-costs.ts"
+    "backfill-costs": "tsx src/migrations/backfill-sale-item-costs.ts",
+    "audit-kg-subtotals": "tsx src/migrations/audit-inflated-kg-subtotals.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",
