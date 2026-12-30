@@ -7,6 +7,7 @@
     "start:dev": "tsx watch src/main.ts",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "backfill-costs": "tsx src/migrations/backfill-sale-item-costs.ts"
   },
   "dependencies": {
@@ -21,6 +22,7 @@
     "@types/express": "^5.0.0",
     "@types/node": "^24.0.0",
     "tsx": "^4.19.0",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vitest": "^3"
   }
 }
