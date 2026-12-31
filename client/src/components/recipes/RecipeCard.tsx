@@ -216,7 +216,7 @@ export function RecipeCard({
                     textAlign: 'right',
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') handlePriceSave();
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) handlePriceSave();
                     if (e.key === 'Escape') handlePriceCancel();
                   }}
                 />
