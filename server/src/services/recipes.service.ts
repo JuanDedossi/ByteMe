@@ -444,6 +444,10 @@ export async function createRecipe(
     validateComplementQuantities(dto.complements, complementMap);
   }
 
+  // P1-11: sub-recipe references must exist (no dangling ids) — a new
+  // recipe cannot participate in a cycle because nothing references it yet.
+  await validateSubRecipes(dto.subRecipes ?? []);
+
   const sellUnit = dto.sellUnit ?? 'unidad';
   validateKgYield(sellUnit, dto.yieldGrams);
 
@@ -475,6 +479,65 @@ export async function createRecipe(
   });
 
   return enrichRecipe(recipe as RecipeDocument);
+}
+
+/**
+ * Validates sub-recipe references on create/edit: every id must exist, and
+ * a recipe must never reference itself — directly or anywhere in its
+ * sub-recipe closure (cycles). Explores the closure level by level with
+ * one query per level; the visited set guarantees termination.
+ */
+async function validateSubRecipes(
+  subRecipeItems: { recipeId: string; quantity: number }[],
+  excludeId?: string,
+): Promise<void> {
+  if (subRecipeItems.length === 0) return;
+
+  const requestedIds = [...new Set(subRecipeItems.map((sr) => sr.recipeId))];
+
+  if (excludeId && requestedIds.includes(excludeId)) {
+    throw {
+      status: 409,
+      message: 'Una receta no puede incluirse a sí misma como subreceta',
+    };
+  }
+
+  const Recipe = getRecipeModel();
+  const visited = new Set<string>(requestedIds);
+  let frontier = requestedIds;
+
+  while (frontier.length > 0) {
+    const docs = await Recipe.find({ _id: { $in: frontier } })
+      .select('ingredients')
+      .exec();
+    if (docs.length !== frontier.length) {
+      throw { status: 404, message: 'Una o más subrecetas no existen' };
+    }
+    const next: string[] = [];
+    for (const doc of docs) {
+      const items = (doc.ingredients ?? []) as unknown as Array<{
+        type?: string;
+        recipeId?: unknown;
+      }>;
+      for (const item of items) {
+        if (item?.type === 'subRecipe' && item.recipeId != null) {
+          const subId = item.recipeId.toString();
+          if (excludeId && subId === excludeId) {
+            throw {
+              status: 409,
+              message:
+                'Esa subreceta crearía un ciclo (la receta terminaría referenciándose a sí misma)',
+            };
+          }
+          if (!visited.has(subId)) {
+            visited.add(subId);
+            next.push(subId);
+          }
+        }
+      }
+    }
+    frontier = next;
+  }
 }
 
 export async function updateRecipe(
@@ -513,6 +576,10 @@ export async function updateRecipe(
   if (hasIngredientChanges) {
     const ingredientItems = dto.ingredients ?? [];
     const subRecipeItems = dto.subRecipes ?? [];
+
+    // P1-11: every sub-recipe must exist, and the recipe must never end up
+    // referencing itself through its sub-recipe closure.
+    await validateSubRecipes(subRecipeItems, id);
 
     if (ingredientItems.length > 0) {
       const found = await findIngredientsByIds(
