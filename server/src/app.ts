@@ -10,6 +10,7 @@ import complementsRoutes from './routes/complements.routes';
 import healthRoutes from './routes/health.routes';
 import authRoutes from './routes/auth.routes';
 import { authMiddleware } from './middleware/auth.middleware';
+import { mapErrorToResponse } from './utils/errors';
 
 const app = express();
 
@@ -75,8 +76,13 @@ app.use('/api/complements', complementsRoutes);
 
 // Error handler
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-  const status = err.status || 500;
-  const message = err.message || 'Error interno del servidor';
+  const { status, message } = mapErrorToResponse(err);
+  // Only safe messages reach the client; the real error is logged here.
+  if (status === 500) {
+    console.error('Unhandled error:', err);
+  } else if (err?.name === 'CastError') {
+    console.error('CastError:', err?.message);
+  }
   res.status(status).json({ success: false, error: message });
 });
 

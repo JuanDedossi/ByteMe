@@ -9,7 +9,7 @@ import {
   deleteTray,
 } from '../services/trays.service';
 import { validate } from '../middleware/validate';
-import { CreateTraySchema, UpdateTraySchema } from '../validation/schemas';
+import { CreateTraySchema, UpdateTraySchema, UpdateStockSchema, UpdateTrayPriceSchema } from '../validation/schemas';
 
 const router = Router();
 
@@ -63,7 +63,7 @@ router.patch('/:id', validate(UpdateTraySchema), async (req: Request, res: Respo
   }
 });
 
-router.patch('/:id/price', async (req: Request, res: Response, next: NextFunction) => {
+router.patch('/:id/price', validate(UpdateTrayPriceSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
     const data = await updateTrayPrice(id, req.body);
@@ -73,7 +73,7 @@ router.patch('/:id/price', async (req: Request, res: Response, next: NextFunctio
   }
 });
 
-router.patch('/:id/stock', async (req: Request, res: Response, next: NextFunction) => {
+router.patch('/:id/stock', validate(UpdateStockSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
     const data = await updateTrayStock(id, req.body);
