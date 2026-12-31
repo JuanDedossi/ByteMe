@@ -58,7 +58,15 @@ export function IngredientsPage() {
 
   const fetchAllIngredients = useCallback(async () => {
     try {
-      const res = await ingredientsService.list({ limit: 9999 });
+      // The server caps list limits at 1000 (server utils/pagination) —
+      // ask for exactly that and surface truncation instead of silently
+      // missing items in the purchase autocomplete.
+      const res = await ingredientsService.list({ limit: 1000 });
+      if (res.total > res.data.length) {
+        console.warn(
+          `Lista de ingredientes truncada: ${res.data.length} de ${res.total} (tope 1000)`,
+        );
+      }
       setAllIngredients(res.data);
     } catch (e) {
       // The full list only feeds the purchase modal's autocomplete — a

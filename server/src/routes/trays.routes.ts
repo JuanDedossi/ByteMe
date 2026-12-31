@@ -9,6 +9,7 @@ import {
   deleteTray,
 } from '../services/trays.service';
 import { validate } from '../middleware/validate';
+import { resolveLimit } from '../utils/pagination';
 import { CreateTraySchema, UpdateTraySchema, UpdateStockSchema, UpdateTrayPriceSchema } from '../validation/schemas';
 
 const router = Router();
@@ -16,7 +17,7 @@ const router = Router();
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
-    const limit = Math.min(100, parseInt(req.query.limit as string, 10) || 10);
+    const limit = resolveLimit(req.query.limit);
     const search = req.query.search as string | undefined;
     const sortByStock = req.query.sortByStock === 'true';
     const hasStock = req.query.hasStock === 'true' ? true : undefined;
