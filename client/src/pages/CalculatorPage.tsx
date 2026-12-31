@@ -5,6 +5,7 @@ import type { Recipe } from '../types/recipe.types';
 export function CalculatorPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const [mode, setMode] = useState<'price-to-weight' | 'weight-to-price'>('weight-to-price');
   const [input, setInput] = useState('');
@@ -14,6 +15,9 @@ export function CalculatorPage() {
     try {
       const res = await recipesService.list({ limit: 200 });
       setRecipes(res.data.filter((r) => r.sellUnit === 'kg' && r.pricePerKg > 0));
+      setError('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Error al cargar las recetas');
     } finally {
       setLoading(false);
     }
@@ -83,6 +87,18 @@ export function CalculatorPage() {
       </div>
 
       <div style={{ padding: 'var(--space-lg)', display: 'flex', flexDirection: 'column', gap: 'var(--space-lg)' }}>
+        {error && (
+          <p
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: '0.85rem',
+              color: 'var(--color-error, #ef4444)',
+              margin: 0,
+            }}
+          >
+            {error}
+          </p>
+        )}
         {loading ? (
           <div style={{ textAlign: 'center', padding: 'var(--space-2xl)', color: 'var(--color-text-secondary)', fontFamily: 'var(--font-body)' }}>
             Cargando...

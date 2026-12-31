@@ -10,8 +10,14 @@ export interface IngredientsListResponse {
 }
 
 export const ingredientsService = {
-  async list(params: { page?: number; limit?: number; search?: string } = {}): Promise<IngredientsListResponse> {
-    const { data } = await api.get('/ingredients', { params });
+  async list(
+    params: { page?: number; limit?: number; search?: string } = {},
+    config?: { signal?: AbortSignal },
+  ): Promise<IngredientsListResponse> {
+    const { data } = await api.get('/ingredients', {
+      params,
+      signal: config?.signal,
+    });
     return data;
   },
 

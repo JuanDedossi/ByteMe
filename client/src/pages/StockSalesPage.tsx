@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { MdAdd } from 'react-icons/md';
 import { RecipeStockCard } from '../components/stock/RecipeStockCard';
 import { TrayStockCard } from '../components/stock/TrayStockCard';
@@ -8,6 +8,7 @@ import { Pagination } from '../components/common/Pagination';
 import { recipesService } from '../services/recipes.service';
 import { traysService } from '../services/trays.service';
 import { salesService } from '../services/sales.service';
+import { isAbortError } from '../utils/api-cancellation';
 import type { Recipe } from '../types/recipe.types';
 import type { Tray } from '../types/tray.types';
 import type { CreateSalePayload } from '../types/sale.types';
@@ -25,6 +26,11 @@ export function StockSalesPage() {
 
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  // One abort lane per fetch type so recipes and trays never cancel each
+  // other; each lane aborts only its own superseded request.
+  const recipesAbortRef = useRef<AbortController | null>(null);
+  const traysAbortRef = useRef<AbortController | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [preSelectedId, setPreSelectedId] = useState<string | undefined>(undefined);
   const [preSelectedType, setPreSelectedType] = useState<'recipe' | 'tray' | undefined>(undefined);
@@ -32,35 +38,59 @@ export function StockSalesPage() {
   const limit = 10;
 
   const fetchRecipes = useCallback(async () => {
+    recipesAbortRef.current?.abort();
+    const controller = new AbortController();
+    recipesAbortRef.current = controller;
     setLoading(true);
     try {
-      const res = await recipesService.list({
-        page: recipesPage,
-        limit,
-        search: search || undefined,
-        sortByStock: true,
-      });
+      const res = await recipesService.list(
+        {
+          page: recipesPage,
+          limit,
+          search: search || undefined,
+          sortByStock: true,
+        },
+        { signal: controller.signal },
+      );
+      if (controller.signal.aborted) return;
       setRecipes(res.data);
       setRecipesTotal(res.total);
       setRecipesTotalPages(res.totalPages);
+      setError('');
+    } catch (e) {
+      if (isAbortError(e) || controller.signal.aborted) return;
+      setError(
+        e instanceof Error ? e.message : 'Error al cargar el stock de recetas',
+      );
     } finally {
-      setLoading(false);
+      if (!controller.signal.aborted) setLoading(false);
     }
   }, [recipesPage, search]);
 
   const fetchTrays = useCallback(async () => {
+    traysAbortRef.current?.abort();
+    const controller = new AbortController();
+    traysAbortRef.current = controller;
     try {
-      const res = await traysService.list({
-        page: traysPage,
-        limit,
-        search: search || undefined,
-        sortByStock: true,
-      });
+      const res = await traysService.list(
+        {
+          page: traysPage,
+          limit,
+          search: search || undefined,
+          sortByStock: true,
+        },
+        { signal: controller.signal },
+      );
+      if (controller.signal.aborted) return;
       setTrays(res.data);
       setTraysTotal(res.total);
       setTraysTotalPages(res.totalPages);
-    } catch {
-      // silently fail if trays endpoint not ready
+    } catch (e) {
+      // Superseded-search abort noise is expected; anything else is
+      // swallowed on purpose (the trays list is optional on this page).
+      if (!isAbortError(e) && !controller.signal.aborted) {
+        console.error('Error al cargar las bandejas:', e);
+      }
     }
   }, [traysPage, search]);
 
@@ -146,6 +176,19 @@ export function StockSalesPage() {
           >
             {recipesTotal} {recipesTotal === 1 ? 'receta' : 'recetas'}
             {search && ` para "${search}"`}
+          </p>
+        )}
+
+        {error && (
+          <p
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: '0.85rem',
+              color: 'var(--color-error, #ef4444)',
+              margin: 0,
+            }}
+          >
+            {error}
           </p>
         )}
 
