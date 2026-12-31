@@ -6,7 +6,7 @@ import {
 import { getPurchaseHistoryModel } from '../models/purchase-history.model';
 import { getRecipeModel } from '../models/recipe.model';
 import { roundCurrency } from '../utils/currency';
-import { buildAccentInsensitiveRegex } from '../utils/normalize';
+import { buildAccentInsensitiveRegex, exactNamePattern } from '../utils/normalize';
 
 export interface RegisterPurchaseInput {
   ingredientName: string;
@@ -138,7 +138,7 @@ export async function registerPurchase(
 
   if (dto.isNew || !dto.ingredientId) {
     const existing = await Ingredient.findOne({
-      name: { $regex: `^${dto.ingredientName}$`, $options: 'i' },
+      name: { $regex: exactNamePattern(dto.ingredientName), $options: 'i' },
     }).exec();
     if (existing) {
       throw {
@@ -215,7 +215,7 @@ export async function updateIngredient(
 
   if (dto.name && dto.name !== existing.name) {
     const nameConflict = await Ingredient.findOne({
-      name: { $regex: `^${dto.name}$`, $options: 'i' },
+      name: { $regex: exactNamePattern(dto.name), $options: 'i' },
       _id: { $ne: id },
     }).exec();
     if (nameConflict) {

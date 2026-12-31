@@ -11,7 +11,7 @@ import {
   calculateRecipeCost,
   SubRecipeCostContext,
 } from '../utils/cost-calculator';
-import { buildAccentInsensitiveRegex } from '../utils/normalize';
+import { buildAccentInsensitiveRegex, exactNamePattern } from '../utils/normalize';
 import type { IngredientDocument } from '../models/ingredient.model';
 import type { ComplementDocument } from '../models/complement.model';
 import type { UpdatePreparationInput } from '../validation/schemas';
@@ -415,7 +415,7 @@ export async function createRecipe(
 ): Promise<EnrichedRecipe> {
   const Recipe = getRecipeModel();
   const existing = await Recipe.findOne({
-    name: { $regex: `^${dto.name}$`, $options: 'i' },
+    name: { $regex: exactNamePattern(dto.name), $options: 'i' },
   }).exec();
   if (existing) {
     throw {
@@ -487,7 +487,7 @@ export async function updateRecipe(
 
   if (dto.name && dto.name !== (recipe as RecipeDocument).name) {
     const existing = await Recipe.findOne({
-      name: { $regex: `^${dto.name}$`, $options: 'i' },
+      name: { $regex: exactNamePattern(dto.name), $options: 'i' },
       _id: { $ne: id },
     }).exec();
     if (existing) {

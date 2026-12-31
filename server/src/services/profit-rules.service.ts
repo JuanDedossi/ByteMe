@@ -2,6 +2,7 @@ import {
   getProfitRuleModel,
   ProfitRuleDocument,
 } from '../models/profit-rule.model';
+import { exactNamePattern } from '../utils/normalize';
 
 export interface CreateProfitRuleInput {
   name: string;
@@ -37,7 +38,7 @@ export async function createProfitRule(
 ): Promise<ProfitRuleDocument> {
   const ProfitRule = getProfitRuleModel();
   const existing = await ProfitRule.findOne({
-    name: { $regex: `^${dto.name}$`, $options: 'i' },
+    name: { $regex: exactNamePattern(dto.name), $options: 'i' },
   }).exec();
   if (existing) {
     throw {
@@ -58,7 +59,7 @@ export async function updateProfitRule(
 
   if (dto.name && dto.name !== rule.name) {
     const existing = await ProfitRule.findOne({
-      name: { $regex: `^${dto.name}$`, $options: 'i' },
+      name: { $regex: exactNamePattern(dto.name), $options: 'i' },
       _id: { $ne: id },
     }).exec();
     if (existing) {

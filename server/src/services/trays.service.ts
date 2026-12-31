@@ -12,7 +12,7 @@ import {
   calculateTrayCost,
   SubRecipeCostContext,
 } from '../utils/cost-calculator';
-import { buildAccentInsensitiveRegex } from '../utils/normalize';
+import { buildAccentInsensitiveRegex, exactNamePattern } from '../utils/normalize';
 import type { ComplementDocument } from '../models/complement.model';
 
 export interface EnrichedTrayComplement {
@@ -222,7 +222,7 @@ export async function createTray(dto: CreateTrayInput): Promise<EnrichedTray> {
   const Tray = getTrayModel();
   const Recipe = getRecipeModel();
   const existing = await Tray.findOne({
-    name: { $regex: `^${dto.name}$`, $options: 'i' },
+    name: { $regex: exactNamePattern(dto.name), $options: 'i' },
   }).exec();
   if (existing) {
     throw {
@@ -282,7 +282,7 @@ export async function updateTray(
 
   if (dto.name && dto.name !== (tray as TrayDocument).name) {
     const existing = await Tray.findOne({
-      name: { $regex: `^${dto.name}$`, $options: 'i' },
+      name: { $regex: exactNamePattern(dto.name), $options: 'i' },
       _id: { $ne: id },
     }).exec();
     if (existing) {

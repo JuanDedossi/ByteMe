@@ -25,6 +25,16 @@ export function escapeRegExp(input: string): string {
 }
 
 /**
+ * Anchored, escaped pattern for exact-name duplicate checks. The anchors
+ * make it a full-string match; `escapeRegExp` neutralizes metacharacters
+ * so a name like "Café (molido)" or ".*" is compared literally instead of
+ * throwing a Mongo regex error or matching everything.
+ */
+export function exactNamePattern(name: string): string {
+  return `^${escapeRegExp(name)}$`;
+}
+
+/**
  * Latin letters mapped to their accented variants seen across Spanish,
  * Portuguese, and common loanwords. Used by `buildAccentInsensitiveRegex` to
  * turn each letter of a normalized query into a matching character class.
