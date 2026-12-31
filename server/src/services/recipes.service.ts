@@ -1,7 +1,7 @@
 import { Types, PipelineStage } from 'mongoose';
 import { getRecipeModel, RecipeDocument } from '../models/recipe.model';
 import { findIngredientsByIds } from './ingredients.service';
-import { findProfitRuleById } from './profit-rules.service';
+import { findProfitRuleById, findProfitRulesByIds } from './profit-rules.service';
 import {
   findComplementsByIds,
   validateComplementQuantities,
@@ -170,19 +170,19 @@ async function enrichRecipes(
 
   const ruleIds = [...new Set(recipes.map((r) => r.profitRuleId.toString()))];
 
-  const [ingredients, complements, ruleResults] = await Promise.all([
+  const [ingredients, complements, rules] = await Promise.all([
     ingredientIds.length > 0
       ? findIngredientsByIds(ingredientIds)
       : Promise.resolve([] as IngredientDocument[]),
     complementIds.length > 0
       ? findComplementsByIds(complementIds)
       : Promise.resolve([] as ComplementDocument[]),
-    Promise.all(ruleIds.map((id) => findProfitRuleById(id))),
+    findProfitRulesByIds(ruleIds),
   ]);
 
   const ingredientMap = new Map(ingredients.map((i) => [i._id.toString(), i]));
   const complementMap = new Map(complements.map((c) => [c._id.toString(), c]));
-  const ruleMap = new Map(ruleResults.map((r) => [r._id.toString(), r]));
+  const ruleMap = new Map(rules.map((r) => [r._id.toString(), r]));
 
   const Recipe = getRecipeModel();
 

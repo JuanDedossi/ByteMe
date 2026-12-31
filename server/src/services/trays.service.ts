@@ -78,7 +78,7 @@ async function enrichTrayDoc(tray: TrayDocument): Promise<EnrichedTray> {
     ...new Set((tray.complements ?? []).map((c) => c.complementId.toString())),
   ];
 
-  const [enrichedRecipes, complements] = await Promise.all([
+  const [enrichedRecipes, complements, rule] = await Promise.all([
     Promise.all(recipeIds.map((id) => findRecipeById(id))),
     complementIds.length > 0
       ? findComplementsByIds(complementIds)
@@ -140,7 +140,8 @@ async function enrichTrayDoc(tray: TrayDocument): Promise<EnrichedTray> {
     };
   });
 
-  const rule = await findProfitRuleById(tray.profitRuleId.toString());
+  // `rule` comes from the Promise.all above — it used to be fetched twice,
+  // with the first result silently discarded.
   const markupPercentage = rule.markupPercentage;
   const customSellingPrice: number | null =
     (tray as any).customSellingPrice ?? null;
