@@ -3,6 +3,7 @@ import type { ChangeEvent } from 'react';
 import { MdDeleteOutline, MdExpandMore, MdExpandLess } from 'react-icons/md';
 import type { Sale } from '../../types/sale.types';
 import { formatQuantityLabel } from '../../utils/sale-quantity';
+import { resolveLineQtyInput } from '../../utils/line-qty';
 
 interface SaleHistoryCardProps {
   sale: Sale;
@@ -84,28 +85,20 @@ export function SaleHistoryCard({
       const raw = event.target.value;
       setQuantities((previous) => ({ ...previous, [itemId]: raw }));
 
-      // Empty string is intermediate state during mobile editing — the user
-      // typically clears the field to type a new value, and the brief empty
-      // window must not trigger a save. DELETE is explicit via the trash icon.
-      if (raw === '') {
-        const existing = debounceRefs.current[itemId];
-        if (existing) window.clearTimeout(existing);
-        return;
-      }
-
-      const parsed = Number(raw);
-      if (!Number.isFinite(parsed)) return;
-      // Decrease-only: clamp to [0, currentQty] so the UI can never propose an
-      // increase. The server enforces the same rule server-side as defense in depth.
-      // Fractional values (e.g. 0.5) are accepted so users can reduce a sale
-      // line to a half-unit quantity post-venta.
-      const clamped = Math.max(0, Math.min(parsed, currentQty));
+      // Autosave rules live in resolveLineQtyInput (unit-tested): '' while
+      // typing is ignored, non-numeric is ignored, values clamp to
+      // (0, currentQty] (decrease-only, fractional allowed) — and 0 NEVER
+      // autosaves: the server treats qty 0 as line deletion, and DELETE is
+      // explicit via the trash icon (with its confirmation).
+      const result = resolveLineQtyInput(raw, currentQty);
 
       const existing = debounceRefs.current[itemId];
       if (existing) window.clearTimeout(existing);
+      if (result.action === 'ignore') return;
+
       debounceRefs.current[itemId] = window.setTimeout(() => {
         delete debounceRefs.current[itemId];
-        void onLineUpdate(itemId, clamped);
+        void onLineUpdate(itemId, result.qty);
       }, AUTOSAVE_DEBOUNCE_MS);
     };
 
