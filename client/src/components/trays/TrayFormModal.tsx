@@ -6,6 +6,7 @@ import type { ProfitRule } from '../../types/profit-rule.types';
 import type { Recipe } from '../../types/recipe.types';
 import type { Complement } from '../../types/complement.types';
 import type { CreateTrayPayload, Tray } from '../../types/tray.types';
+import { buildComplementsPayload } from '../../utils/complements-payload';
 
 interface RecipeRow {
   id: number;
@@ -222,13 +223,10 @@ export function TrayFormModal({
           recipeId: r.recipeId,
           quantity: parseFloat(r.quantity),
         })),
-        complements:
-          validComplementRows.length > 0
-            ? validComplementRows.map((r) => ({
-                complementId: r.complementId,
-                quantity: parseFloat(r.quantity),
-              }))
-            : undefined,
+        // Always an array (empty when no rows): `undefined` made the server
+        // skip the field on edit, so removing the last complement never
+        // persisted. An explicit [] clears them.
+        complements: buildComplementsPayload(validComplementRows),
         profitRuleId,
       });
       onClose();
