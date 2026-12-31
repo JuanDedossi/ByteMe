@@ -10,13 +10,14 @@
     "build:client": "pnpm --filter client build",
     "build:server": "pnpm --filter server build",
     "install:all": "pnpm install",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"
   },
   "engines": {
-    "node": "24.x"
+    "node": ">=22"
   },
   "packageManager": "pnpm@9.15.4"
 }

@@ -10,6 +10,7 @@ import {
   BreakdownSortBy,
 } from '../services/sales.service';
 import { validate } from '../middleware/validate';
+import { resolveLimit } from '../utils/pagination';
 import { CreateSaleSchema, UpdateLineQuantitySchema } from '../validation/schemas';
 
 const VALID_SORT_BY: readonly BreakdownSortBy[] = ['quantity', 'profit', 'name', 'lastSoldAt'];
@@ -26,7 +27,7 @@ const router = Router();
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
-    const limit = Math.min(100, parseInt(req.query.limit as string, 10) || 20);
+    const limit = resolveLimit(req.query.limit, 20);
 
     // Se agrega T00:00:00 para que JS lo parsee en zona horaria local y no UTC
     const dateFromStr = req.query.dateFrom as string;
@@ -99,9 +100,8 @@ router.get('/breakdown', async (req: Request, res: Response, next: NextFunction)
       dateTo.setHours(23, 59, 59, 999);
     }
 
-    const parsedLimit = parseInt(req.query.limit as string, 10);
     const parsedOffset = parseInt(req.query.offset as string, 10);
-    const limit = Math.min(100, parsedLimit > 0 ? parsedLimit : 10);
+    const limit = resolveLimit(req.query.limit);
     const offset = Math.max(0, parsedOffset || 0);
     const sortBy = parseSortBy(req.query.sortBy);
 

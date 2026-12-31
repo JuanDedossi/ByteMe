@@ -13,6 +13,10 @@ export function InlinePriceEdit({ value, onSave, disabled, suffix }: InlinePrice
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Synchronous reentrancy guard: Enter fires submit() and the input blur
+  // fires it again in the same tick — a state flag alone is stale until
+  // re-render, so the ref blocks the double save.
+  const savingRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const fmt = (v: number) =>
@@ -39,6 +43,7 @@ export function InlinePriceEdit({ value, onSave, disabled, suffix }: InlinePrice
   };
 
   const submit = async () => {
+    if (savingRef.current) return;
     const parsed = parseFloat(draft);
     if (!Number.isFinite(parsed) || parsed <= 0) {
       setError('Precio inválido');
@@ -48,6 +53,7 @@ export function InlinePriceEdit({ value, onSave, disabled, suffix }: InlinePrice
       cancel();
       return;
     }
+    savingRef.current = true;
     setSaving(true);
     setError(null);
     try {
@@ -57,12 +63,13 @@ export function InlinePriceEdit({ value, onSave, disabled, suffix }: InlinePrice
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error al guardar');
     } finally {
+      savingRef.current = false;
       setSaving(false);
     }
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void submit();
     } else if (e.key === 'Escape') {

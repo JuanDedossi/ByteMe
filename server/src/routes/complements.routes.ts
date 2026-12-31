@@ -8,6 +8,7 @@ import {
   deleteWithProtection,
 } from '../services/complements.service';
 import { validate } from '../middleware/validate';
+import { resolveLimit } from '../utils/pagination';
 import {
   CreateComplementSchema,
   UpdateComplementSchema,
@@ -18,7 +19,7 @@ const router = Router();
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
-    const limit = Math.min(100, parseInt(req.query.limit as string, 10) || 10);
+    const limit = resolveLimit(req.query.limit);
     const search = req.query.search as string | undefined;
     const isActiveRaw = req.query.isActive as string | undefined;
     const isActive =

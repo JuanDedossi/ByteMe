@@ -10,8 +10,14 @@ export function authMiddleware(
 ): void {
   const tenants = getTenants();
 
-  // Dev mode: sin auth configurado → pasa todo
+  // Dev mode: sin auth configurado → pasa todo. In production this would
+  // leave the API fully open on the default DB, so refuse instead (fail
+  // closed; main.ts also refuses to start).
   if (tenants.length === 0) {
+    if (process.env.NODE_ENV === 'production') {
+      res.status(503).json({ success: false, error: 'Auth no configurado' });
+      return;
+    }
     next();
     return;
   }

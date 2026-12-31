@@ -6,7 +6,7 @@ import {
 } from '../models/complement.model';
 import { getRecipeModel } from '../models/recipe.model';
 import { getTrayModel } from '../models/tray.model';
-import { buildAccentInsensitiveRegex } from '../utils/normalize';
+import { buildAccentInsensitiveRegex, exactNamePattern } from '../utils/normalize';
 
 export interface CreateComplementInput {
   name: string;
@@ -134,7 +134,7 @@ export async function createComplement(
 
   const Complement = getComplementModel();
   const existing = await Complement.findOne({
-    name: { $regex: `^${dto.name}$`, $options: 'i' },
+    name: { $regex: exactNamePattern(dto.name), $options: 'i' },
   }).exec();
   if (existing) {
     throw {
@@ -172,7 +172,7 @@ export async function updateComplement(
 
   if (dto.name && dto.name !== existing.name) {
     const nameConflict = await Complement.findOne({
-      name: { $regex: `^${dto.name}$`, $options: 'i' },
+      name: { $regex: exactNamePattern(dto.name), $options: 'i' },
       _id: { $ne: id },
     }).exec();
     if (nameConflict) {

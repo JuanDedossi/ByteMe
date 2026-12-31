@@ -8,6 +8,7 @@ process.env.TZ = 'America/Argentina/Buenos_Aires';
 
 import app from './app';
 import { connectDB } from './db';
+import { assertAuthConfiguredForProduction } from './config/tenants';
 import { runRenameMarginToMarkupMigration } from './migrations/rename-margin-to-markup';
 import { runAuditZeroYieldAndEmptyTraysMigration } from './migrations/audit-zero-yield-and-empty-trays';
 import { runBackfillDeletedAtMigration } from './migrations/backfill-deleted-at';
@@ -15,6 +16,10 @@ import { runBackfillDeletedAtMigration } from './migrations/backfill-deleted-at'
 const port = process.env.PORT || 3001;
 
 async function main() {
+  // Fail closed: production without auth configured would serve the whole
+  // API open on the default DB.
+  assertAuthConfiguredForProduction();
+
   await connectDB();
 
   try {
@@ -40,4 +45,7 @@ async function main() {
   });
 }
 
-main();
+main().catch((err) => {
+  console.error('Fatal startup error:', err);
+  process.exit(1);
+});

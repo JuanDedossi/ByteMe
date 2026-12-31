@@ -10,8 +10,14 @@ export interface TraysListResponse {
 }
 
 export const traysService = {
-  async list(params: { page?: number; limit?: number; search?: string; sortByStock?: boolean; hasStock?: boolean } = {}): Promise<TraysListResponse> {
-    const { data } = await api.get('/trays', { params });
+  async list(
+    params: { page?: number; limit?: number; search?: string; sortByStock?: boolean; hasStock?: boolean } = {},
+    config?: { signal?: AbortSignal },
+  ): Promise<TraysListResponse> {
+    const { data } = await api.get('/trays', {
+      params,
+      signal: config?.signal,
+    });
     return data;
   },
 

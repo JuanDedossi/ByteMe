@@ -59,7 +59,7 @@ export function SearchableSelect({
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!isOpen) {
-      if (e.key === 'ArrowDown' || e.key === 'Enter') setIsOpen(true);
+      if ((e.key === 'ArrowDown' || e.key === 'Enter') && !e.nativeEvent.isComposing) setIsOpen(true);
       return;
     }
     if (e.key === 'ArrowDown') {
@@ -68,7 +68,7 @@ export function SearchableSelect({
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveIndex((i) => Math.max(i - 1, -1));
-    } else if (e.key === 'Enter') {
+    } else if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
       e.preventDefault();
       if (activeIndex >= 0 && filtered[activeIndex]) {
         handleSelect(filtered[activeIndex]);

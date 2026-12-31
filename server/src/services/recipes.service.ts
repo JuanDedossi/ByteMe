@@ -1,7 +1,7 @@
 import { Types, PipelineStage } from 'mongoose';
 import { getRecipeModel, RecipeDocument } from '../models/recipe.model';
 import { findIngredientsByIds } from './ingredients.service';
-import { findProfitRuleById } from './profit-rules.service';
+import { findProfitRuleById, findProfitRulesByIds } from './profit-rules.service';
 import {
   findComplementsByIds,
   validateComplementQuantities,
@@ -11,7 +11,7 @@ import {
   calculateRecipeCost,
   SubRecipeCostContext,
 } from '../utils/cost-calculator';
-import { buildAccentInsensitiveRegex } from '../utils/normalize';
+import { buildAccentInsensitiveRegex, exactNamePattern } from '../utils/normalize';
 import type { IngredientDocument } from '../models/ingredient.model';
 import type { ComplementDocument } from '../models/complement.model';
 import type { UpdatePreparationInput } from '../validation/schemas';
@@ -170,19 +170,19 @@ async function enrichRecipes(
 
   const ruleIds = [...new Set(recipes.map((r) => r.profitRuleId.toString()))];
 
-  const [ingredients, complements, ruleResults] = await Promise.all([
+  const [ingredients, complements, rules] = await Promise.all([
     ingredientIds.length > 0
       ? findIngredientsByIds(ingredientIds)
       : Promise.resolve([] as IngredientDocument[]),
     complementIds.length > 0
       ? findComplementsByIds(complementIds)
       : Promise.resolve([] as ComplementDocument[]),
-    Promise.all(ruleIds.map((id) => findProfitRuleById(id))),
+    findProfitRulesByIds(ruleIds),
   ]);
 
   const ingredientMap = new Map(ingredients.map((i) => [i._id.toString(), i]));
   const complementMap = new Map(complements.map((c) => [c._id.toString(), c]));
-  const ruleMap = new Map(ruleResults.map((r) => [r._id.toString(), r]));
+  const ruleMap = new Map(rules.map((r) => [r._id.toString(), r]));
 
   const Recipe = getRecipeModel();
 
@@ -415,7 +415,7 @@ export async function createRecipe(
 ): Promise<EnrichedRecipe> {
   const Recipe = getRecipeModel();
   const existing = await Recipe.findOne({
-    name: { $regex: `^${dto.name}$`, $options: 'i' },
+    name: { $regex: exactNamePattern(dto.name), $options: 'i' },
   }).exec();
   if (existing) {
     throw {
@@ -443,6 +443,10 @@ export async function createRecipe(
     const complementMap = new Map(foundComps.map((c) => [c._id.toString(), c]));
     validateComplementQuantities(dto.complements, complementMap);
   }
+
+  // P1-11: sub-recipe references must exist (no dangling ids) — a new
+  // recipe cannot participate in a cycle because nothing references it yet.
+  await validateSubRecipes(dto.subRecipes ?? []);
 
   const sellUnit = dto.sellUnit ?? 'unidad';
   validateKgYield(sellUnit, dto.yieldGrams);
@@ -477,6 +481,65 @@ export async function createRecipe(
   return enrichRecipe(recipe as RecipeDocument);
 }
 
+/**
+ * Validates sub-recipe references on create/edit: every id must exist, and
+ * a recipe must never reference itself — directly or anywhere in its
+ * sub-recipe closure (cycles). Explores the closure level by level with
+ * one query per level; the visited set guarantees termination.
+ */
+async function validateSubRecipes(
+  subRecipeItems: { recipeId: string; quantity: number }[],
+  excludeId?: string,
+): Promise<void> {
+  if (subRecipeItems.length === 0) return;
+
+  const requestedIds = [...new Set(subRecipeItems.map((sr) => sr.recipeId))];
+
+  if (excludeId && requestedIds.includes(excludeId)) {
+    throw {
+      status: 409,
+      message: 'Una receta no puede incluirse a sí misma como subreceta',
+    };
+  }
+
+  const Recipe = getRecipeModel();
+  const visited = new Set<string>(requestedIds);
+  let frontier = requestedIds;
+
+  while (frontier.length > 0) {
+    const docs = await Recipe.find({ _id: { $in: frontier } })
+      .select('ingredients')
+      .exec();
+    if (docs.length !== frontier.length) {
+      throw { status: 404, message: 'Una o más subrecetas no existen' };
+    }
+    const next: string[] = [];
+    for (const doc of docs) {
+      const items = (doc.ingredients ?? []) as unknown as Array<{
+        type?: string;
+        recipeId?: unknown;
+      }>;
+      for (const item of items) {
+        if (item?.type === 'subRecipe' && item.recipeId != null) {
+          const subId = item.recipeId.toString();
+          if (excludeId && subId === excludeId) {
+            throw {
+              status: 409,
+              message:
+                'Esa subreceta crearía un ciclo (la receta terminaría referenciándose a sí misma)',
+            };
+          }
+          if (!visited.has(subId)) {
+            visited.add(subId);
+            next.push(subId);
+          }
+        }
+      }
+    }
+    frontier = next;
+  }
+}
+
 export async function updateRecipe(
   id: string,
   dto: UpdateRecipeInput,
@@ -487,7 +550,7 @@ export async function updateRecipe(
 
   if (dto.name && dto.name !== (recipe as RecipeDocument).name) {
     const existing = await Recipe.findOne({
-      name: { $regex: `^${dto.name}$`, $options: 'i' },
+      name: { $regex: exactNamePattern(dto.name), $options: 'i' },
       _id: { $ne: id },
     }).exec();
     if (existing) {
@@ -513,6 +576,10 @@ export async function updateRecipe(
   if (hasIngredientChanges) {
     const ingredientItems = dto.ingredients ?? [];
     const subRecipeItems = dto.subRecipes ?? [];
+
+    // P1-11: every sub-recipe must exist, and the recipe must never end up
+    // referencing itself through its sub-recipe closure.
+    await validateSubRecipes(subRecipeItems, id);
 
     if (ingredientItems.length > 0) {
       const found = await findIngredientsByIds(

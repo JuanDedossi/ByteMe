@@ -9,14 +9,15 @@ import {
   deleteTray,
 } from '../services/trays.service';
 import { validate } from '../middleware/validate';
-import { CreateTraySchema, UpdateTraySchema } from '../validation/schemas';
+import { resolveLimit } from '../utils/pagination';
+import { CreateTraySchema, UpdateTraySchema, UpdateStockSchema, UpdateTrayPriceSchema } from '../validation/schemas';
 
 const router = Router();
 
 router.get('/', async (req: Request, res: Response, next: NextFunction) => {
   try {
     const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
-    const limit = Math.min(100, parseInt(req.query.limit as string, 10) || 10);
+    const limit = resolveLimit(req.query.limit);
     const search = req.query.search as string | undefined;
     const sortByStock = req.query.sortByStock === 'true';
     const hasStock = req.query.hasStock === 'true' ? true : undefined;
@@ -63,7 +64,7 @@ router.patch('/:id', validate(UpdateTraySchema), async (req: Request, res: Respo
   }
 });
 
-router.patch('/:id/price', async (req: Request, res: Response, next: NextFunction) => {
+router.patch('/:id/price', validate(UpdateTrayPriceSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
     const data = await updateTrayPrice(id, req.body);
@@ -73,7 +74,7 @@ router.patch('/:id/price', async (req: Request, res: Response, next: NextFunctio
   }
 });
 
-router.patch('/:id/stock', async (req: Request, res: Response, next: NextFunction) => {
+router.patch('/:id/stock', validate(UpdateStockSchema), async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = req.params.id as string;
     const data = await updateTrayStock(id, req.body);

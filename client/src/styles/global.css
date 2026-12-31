@@ -44,7 +44,11 @@ img {
   display: block;
 }
 
-/* Ocultar scrollbar en WebKit (Safari/Chrome mobile) para el nav */
+/* Ocultar scrollbar en el nav — propiedad estándar (Firefox) + WebKit */
+nav div {
+  scrollbar-width: none;
+}
+
 nav div::-webkit-scrollbar {
   display: none;
 }

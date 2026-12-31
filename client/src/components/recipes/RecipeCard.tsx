@@ -12,6 +12,7 @@ import {
 } from 'react-icons/md';
 import type { Recipe } from '../../types/recipe.types';
 import type { ProfitRule } from '../../types/profit-rule.types';
+import { displayPriceToApiPrice } from '../../utils/price-units';
 
 interface RecipeCardProps {
   recipe: Recipe;
@@ -72,7 +73,13 @@ export function RecipeCard({
 
   const handlePriceEdit = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setEditPrice(recipe.sellingPrice.toFixed(2));
+    // Prefill with the price as displayed on the card (per-100g for kg
+    // recipes) so the editor never opens showing 10x the displayed figure.
+    setEditPrice(
+      recipe.sellUnit === 'kg'
+        ? recipe.pricePer100g.toFixed(2)
+        : recipe.sellingPrice.toFixed(2),
+    );
     setEditingPrice(true);
   };
 
@@ -81,7 +88,12 @@ export function RecipeCard({
     if (isNaN(val) || val <= 0) return;
     setLoading(true);
     try {
-      await onUpdatePrice(recipe._id, val);
+      // The card displays per-100g for kg recipes; the API expects per-kg
+      // (same convention as RecipeStockCard, see utils/price-units.ts).
+      await onUpdatePrice(
+        recipe._id,
+        displayPriceToApiPrice(val, recipe.sellUnit),
+      );
       setEditingPrice(false);
     } finally {
       setLoading(false);
@@ -204,7 +216,7 @@ export function RecipeCard({
                     textAlign: 'right',
                   }}
                   onKeyDown={(e) => {
-                    if (e.key === 'Enter') handlePriceSave();
+                    if (e.key === 'Enter' && !e.nativeEvent.isComposing) handlePriceSave();
                     if (e.key === 'Escape') handlePriceCancel();
                   }}
                 />

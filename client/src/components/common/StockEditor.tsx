@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 interface StockEditorProps {
   stock: number;
   onChange: (stock: number) => Promise<void> | void;
@@ -13,13 +15,29 @@ export function StockEditor({
   step = 1,
   // unit = 'u.',
 }: StockEditorProps) {
+  // In-flight guard: the PATCH is absolute (not $inc), so a second click
+  // while one update is running would send the same absolute value again
+  // and clobber the first write (last-write-wins lost update). Await the
+  // parent's save and keep both buttons disabled until it completes.
+  const [busy, setBusy] = useState(false);
+
+  const run = async (next: number) => {
+    if (busy || disabled) return;
+    setBusy(true);
+    try {
+      await onChange(next);
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleDecrement = () => {
     if (stock <= 0) return;
-    void onChange(Math.max(0, stock - step));
+    void run(Math.max(0, stock - step));
   };
 
   const handleIncrement = () => {
-    void onChange(stock + step);
+    void run(stock + step);
   };
 
   return (
@@ -28,14 +46,14 @@ export function StockEditor({
     >
       <button
         onClick={handleDecrement}
-        disabled={disabled || stock <= 0}
+        disabled={disabled || busy || stock <= 0}
         style={{
           width: 28,
           height: 28,
           borderRadius: 'var(--radius-sm)',
           border: '1.5px solid rgba(218, 193, 184, 0.4)',
           background: 'none',
-          cursor: stock > 0 && !disabled ? 'pointer' : 'not-allowed',
+          cursor: stock > 0 && !disabled && !busy ? 'pointer' : 'not-allowed',
           fontFamily: 'var(--font-body)',
           fontSize: '1rem',
           fontWeight: 700,
@@ -46,7 +64,7 @@ export function StockEditor({
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          opacity: stock <= 0 || disabled ? 0.4 : 1,
+          opacity: stock <= 0 || disabled || busy ? 0.4 : 1,
         }}
       >
         −
@@ -65,14 +83,14 @@ export function StockEditor({
       </span> */}
       <button
         onClick={handleIncrement}
-        disabled={disabled}
+        disabled={disabled || busy}
         style={{
           width: 28,
           height: 28,
           borderRadius: 'var(--radius-sm)',
           border: '1.5px solid rgba(218, 193, 184, 0.4)',
           background: 'none',
-          cursor: disabled ? 'not-allowed' : 'pointer',
+          cursor: disabled || busy ? 'not-allowed' : 'pointer',
           fontFamily: 'var(--font-body)',
           fontSize: '1rem',
           fontWeight: 700,

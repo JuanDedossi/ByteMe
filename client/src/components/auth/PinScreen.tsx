@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { API_BASE_URL } from "../../services/api";
 
 const TOKEN_KEY = 'mordisquitos-token';
 
@@ -20,7 +21,13 @@ export function PinScreen() {
     setError("");
 
     try {
-      const res = await fetch(`/api/auth?pin=${encodeURIComponent(pin)}`);
+      // PIN goes in the x-app-token header (same convention as the rest of
+      // the API) so it never lands in URLs/logs, and the request honors
+      // VITE_API_URL via API_BASE_URL.
+      const res = await fetch(`${API_BASE_URL}/auth`, {
+        method: "GET",
+        headers: { "x-app-token": pin },
+      });
 
       if (res.ok) {
         await res.json();

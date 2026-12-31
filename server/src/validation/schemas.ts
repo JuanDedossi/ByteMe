@@ -6,7 +6,11 @@ const IngredientItemSchema = z.object({
 });
 
 const SubRecipeItemSchema = z.object({
-  recipeId: z.string(),
+  // ObjectId shape: malformed ids fail here with a clean 400 instead of
+  // reaching Mongoose as a CastError.
+  recipeId: z
+    .string()
+    .regex(/^[0-9a-f]{24}$/i, 'recipeId must be a valid id'),
   quantity: z.number().nonnegative(),
 });
 

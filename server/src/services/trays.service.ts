@@ -12,7 +12,7 @@ import {
   calculateTrayCost,
   SubRecipeCostContext,
 } from '../utils/cost-calculator';
-import { buildAccentInsensitiveRegex } from '../utils/normalize';
+import { buildAccentInsensitiveRegex, exactNamePattern } from '../utils/normalize';
 import type { ComplementDocument } from '../models/complement.model';
 
 export interface EnrichedTrayComplement {
@@ -78,7 +78,7 @@ async function enrichTrayDoc(tray: TrayDocument): Promise<EnrichedTray> {
     ...new Set((tray.complements ?? []).map((c) => c.complementId.toString())),
   ];
 
-  const [enrichedRecipes, complements] = await Promise.all([
+  const [enrichedRecipes, complements, rule] = await Promise.all([
     Promise.all(recipeIds.map((id) => findRecipeById(id))),
     complementIds.length > 0
       ? findComplementsByIds(complementIds)
@@ -140,7 +140,8 @@ async function enrichTrayDoc(tray: TrayDocument): Promise<EnrichedTray> {
     };
   });
 
-  const rule = await findProfitRuleById(tray.profitRuleId.toString());
+  // `rule` comes from the Promise.all above — it used to be fetched twice,
+  // with the first result silently discarded.
   const markupPercentage = rule.markupPercentage;
   const customSellingPrice: number | null =
     (tray as any).customSellingPrice ?? null;
@@ -222,7 +223,7 @@ export async function createTray(dto: CreateTrayInput): Promise<EnrichedTray> {
   const Tray = getTrayModel();
   const Recipe = getRecipeModel();
   const existing = await Tray.findOne({
-    name: { $regex: `^${dto.name}$`, $options: 'i' },
+    name: { $regex: exactNamePattern(dto.name), $options: 'i' },
   }).exec();
   if (existing) {
     throw {
@@ -282,7 +283,7 @@ export async function updateTray(
 
   if (dto.name && dto.name !== (tray as TrayDocument).name) {
     const existing = await Tray.findOne({
-      name: { $regex: `^${dto.name}$`, $options: 'i' },
+      name: { $regex: exactNamePattern(dto.name), $options: 'i' },
       _id: { $ne: id },
     }).exec();
     if (existing) {

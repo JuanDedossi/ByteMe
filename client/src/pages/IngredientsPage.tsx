@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { MdAddShoppingCart } from 'react-icons/md';
 import { IngredientCard } from '../components/ingredients/IngredientCard';
 import { PurchaseModal } from '../components/ingredients/PurchaseModal';
@@ -6,6 +6,7 @@ import { IngredientFormModal } from '../components/ingredients/IngredientFormMod
 import { SearchBar } from '../components/common/SearchBar';
 import { Pagination } from '../components/common/Pagination';
 import { ingredientsService } from '../services/ingredients.service';
+import { isAbortError } from '../utils/api-cancellation';
 import type { Ingredient, RegisterPurchasePayload } from '../types/ingredient.types';
 
 export function IngredientsPage() {
@@ -18,24 +19,60 @@ export function IngredientsPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingIngredient, setEditingIngredient] = useState<Ingredient | null>(null);
   const [allIngredients, setAllIngredients] = useState<Ingredient[]>([]);
+  const [error, setError] = useState('');
+  // Aborts the in-flight list request whenever a new one starts, so a slow
+  // response for an old search can never overwrite the newest results.
+  const abortRef = useRef<AbortController | null>(null);
 
   const limit = 10;
 
-  const fetchIngredients = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await ingredientsService.list({ page, limit, search: search || undefined });
-      setIngredients(res.data);
-      setTotal(res.total);
-      setTotalPages(res.totalPages);
-    } finally {
-      setLoading(false);
-    }
-  }, [page, search]);
+  const fetchIngredients = useCallback(
+    async (override?: { page?: number; search?: string }) => {
+      const effectivePage = override?.page ?? page;
+      const effectiveSearch = override?.search ?? search;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+      setLoading(true);
+      try {
+        const res = await ingredientsService.list(
+          { page: effectivePage, limit, search: effectiveSearch || undefined },
+          { signal: controller.signal },
+        );
+        if (controller.signal.aborted) return;
+        setIngredients(res.data);
+        setTotal(res.total);
+        setTotalPages(res.totalPages);
+        setError('');
+      } catch (e) {
+        if (isAbortError(e) || controller.signal.aborted) return;
+        setError(
+          e instanceof Error ? e.message : 'Error al cargar los ingredientes',
+        );
+      } finally {
+        if (!controller.signal.aborted) setLoading(false);
+      }
+    },
+    [page, search],
+  );
 
   const fetchAllIngredients = useCallback(async () => {
-    const res = await ingredientsService.list({ limit: 9999 });
-    setAllIngredients(res.data);
+    try {
+      // The server caps list limits at 1000 (server utils/pagination) —
+      // ask for exactly that and surface truncation instead of silently
+      // missing items in the purchase autocomplete.
+      const res = await ingredientsService.list({ limit: 1000 });
+      if (res.total > res.data.length) {
+        console.warn(
+          `Lista de ingredientes truncada: ${res.data.length} de ${res.total} (tope 1000)`,
+        );
+      }
+      setAllIngredients(res.data);
+    } catch (e) {
+      // The full list only feeds the purchase modal's autocomplete — a
+      // failure must not break the page.
+      console.error('Error al cargar todos los ingredientes:', e);
+    }
   }, []);
 
   useEffect(() => {
@@ -70,7 +107,13 @@ export function IngredientsPage() {
     await ingredientsService.registerPurchase(payload);
     setPage(1);
     setSearch('');
-    await Promise.all([fetchIngredients(), fetchAllIngredients()]);
+    // Explicit params: the fetchIngredients captured in this closure still
+    // sees the OLD page/search — state updates only apply on the next
+    // render, so calling it bare would reload with stale filters.
+    await Promise.all([
+      fetchIngredients({ page: 1, search: '' }),
+      fetchAllIngredients(),
+    ]);
   };
 
   return (
@@ -114,6 +157,19 @@ export function IngredientsPage() {
           >
             {total} {total === 1 ? 'ingrediente' : 'ingredientes'}
             {search && ` para "${search}"`}
+          </p>
+        )}
+
+        {error && (
+          <p
+            style={{
+              fontFamily: 'var(--font-body)',
+              fontSize: '0.85rem',
+              color: 'var(--color-error, #ef4444)',
+              margin: '0 0 var(--space-md)',
+            }}
+          >
+            {error}
           </p>
         )}
 
