@@ -1,3 +1,5 @@
+import crypto from 'crypto';
+
 export interface TenantConfig {
   pin: string;
   dbName: string;
@@ -38,15 +40,40 @@ export function getTenants(): TenantConfig[] {
 export function resolveTenantByPin(pin: string): TenantConfig | null {
   const tenants = getTenants();
   let matched: TenantConfig | null = null;
+  const pinBuf = Buffer.from(pin);
 
+  // Timing-safe comparison against every configured tenant, with no
+  // early exit, so response time cannot reveal which position matched
+  // (mirrors authMiddleware).
   for (const tenant of tenants) {
-    // Timing-safe comparison using crypto
-    if (tenant.pin === pin && matched === null) {
-      matched = tenant;
+    try {
+      const tenantPinBuf = Buffer.from(tenant.pin);
+      if (
+        tenantPinBuf.length === pinBuf.length &&
+        crypto.timingSafeEqual(tenantPinBuf, pinBuf) &&
+        matched === null
+      ) {
+        matched = tenant;
+      }
+    } catch {
+      // ignorar entradas inválidas
     }
   }
 
   return matched;
+}
+
+/**
+ * Production fail-closed guard: serving with NODE_ENV=production and no
+ * auth configured (no USERS, no APP_SECRET) would leave the whole API
+ * open on the silently-default database. Refuse to operate instead.
+ */
+export function assertAuthConfiguredForProduction(): void {
+  if (process.env.NODE_ENV === 'production' && getTenants().length === 0) {
+    throw new Error(
+      'Refusing to start: NODE_ENV=production but no auth is configured (set USERS or APP_SECRET).',
+    );
+  }
 }
 
 // Reset cache (useful for tests)
