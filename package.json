@@ -17,7 +17,7 @@
     "concurrently": "^9.1.2"
   },
   "engines": {
-    "node": "24.x"
+    "node": ">=22"
   },
   "packageManager": "pnpm@9.15.4"
 }

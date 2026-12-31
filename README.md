@@ -63,7 +63,7 @@ Definidos como CSS custom properties en `client/src/styles/design-tokens.css`.
 
 ### Requisitos previos
 
-- **Node.js** >= 20
+- **Node.js** >= 22
 - **pnpm** >= 9
 - **MongoDB** (local o Atlas)
 
