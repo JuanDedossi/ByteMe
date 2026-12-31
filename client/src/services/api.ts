@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { normalizeApiError } from './api-error';
 
 const TOKEN_KEY = 'mordisquitos-token';
 
@@ -31,6 +32,9 @@ api.interceptors.response.use(
       localStorage.removeItem(TOKEN_KEY);
       window.location.replace('/login');
     }
+    // Surface the server's real error message ({ success, error }) to every
+    // consumer pattern — e.message readers and data.message readers alike.
+    normalizeApiError(error);
     return Promise.reject(error);
   },
 );
